@@ -17,3 +17,13 @@ Requer o .NET 10 SDK.
 ## Variáveis de ambiente
 
 Nenhuma além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`).
+
+## CI
+
+O GitHub Actions (`.github/workflows/ci.yml`) roda em push na `main` e em PRs: `dotnet format --verify-no-changes`, `dotnet build -warnaserror` e `dotnet test` com coverlet. Falha se a cobertura de linhas ficar abaixo de 80% (todo o código conta, exceto Infrastructure e Program.cs).
+
+Para reproduzir o gate localmente:
+
+```bash
+dotnet test /p:CollectCoverage=true
+```
