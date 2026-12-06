@@ -16,7 +16,6 @@
 
   <!-- Coverage gate: only active with /p:CollectCoverage=true. -->
   <PropertyGroup Condition="'$(CollectCoverage)' == 'true'">
-    <!-- Migrations must be excluded via ExcludeByFile when T-103 lands. -->
     <Exclude>[Customers.Api]Customers.Api.Infrastructure.*,[Customers.Api]Program</Exclude>
     <Threshold>80</Threshold>
     <ThresholdType>line</ThresholdType>

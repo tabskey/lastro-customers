@@ -16,7 +16,19 @@ Requer o .NET 10 SDK.
 
 ## Variáveis de ambiente
 
-Nenhuma além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`).
+Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
+
+- `ConnectionStrings__Customers`: connection string do SQL Server. Em produção ou em qualquer ambiente que não seja dev, use essa variável de ambiente, porque a string do `appsettings.Development.json` serve só para desenvolvimento local.
+
+## Migrations
+
+As migrations ficam em `src/Customers.Api/Infrastructure/Migrations` e **não** são aplicadas na inicialização da API.
+
+```bash
+dotnet tool restore
+dotnet ef migrations add <Name> -p src/Customers.Api -o Infrastructure/Migrations
+dotnet ef database update -p src/Customers.Api
+```
 
 ## CI
 
