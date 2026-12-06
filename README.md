@@ -14,6 +14,19 @@ dotnet test
 
 Requer o .NET 10 SDK.
 
+## Endpoints
+
+`POST /api/v1/clientes` cadastra um cliente.
+
+```bash
+curl -i -X POST http://localhost:5000/api/v1/clientes -H 'Content-Type: application/json' \
+  -d '{"name":"Maria Silva","cpf":"529.982.247-25","email":"maria@example.com","birthDate":"1990-01-01","monthlyIncome":3500.00,"password":"s3nha-forte"}'
+```
+
+- `201`: criado, com `Location` e `{ "id": "..." }`.
+- `400`: erro de validação (campos ausentes ou inválidos, menor de 18 anos, renda negativa), no formato `ValidationProblem`.
+- `409`: CPF ou e-mail já cadastrado. A mensagem é genérica de propósito, para não revelar qual campo existe.
+
 ## Variáveis de ambiente
 
 Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):

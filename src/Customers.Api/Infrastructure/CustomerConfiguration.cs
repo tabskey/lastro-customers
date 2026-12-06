@@ -23,10 +23,10 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
             .IsRequired();
         builder.HasIndex(c => c.Cpf).IsUnique();
 
-        builder.Property(c => c.Email).HasMaxLength(254).IsRequired();
+        builder.Property(c => c.Email).HasMaxLength(Customer.EmailMaxLength).IsRequired();
         builder.HasIndex(c => c.Email).IsUnique();
 
-        builder.Property(c => c.Name).HasMaxLength(200).IsRequired();
+        builder.Property(c => c.Name).HasMaxLength(Customer.NameMaxLength).IsRequired();
         builder.Property(c => c.PasswordHash).HasMaxLength(200).IsRequired();
         builder.Property(c => c.MonthlyIncome).HasColumnType("decimal(18,2)");
         builder.Property(c => c.BirthDate).HasColumnType("date");

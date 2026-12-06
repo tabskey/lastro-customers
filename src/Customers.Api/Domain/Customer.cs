@@ -2,6 +2,11 @@ namespace Customers.Api.Domain;
 
 public sealed class Customer
 {
+    public const int NameMaxLength = 200;
+    public const int EmailMaxLength = 254;
+    // decimal(18,2): values must stay below 10^16.
+    public const decimal MonthlyIncomeLimit = 10_000_000_000_000_000m;
+
     private const int MinimumAge = 18;
 
     private Customer(Guid id, string name, Cpf cpf, string email, DateOnly birthDate, decimal monthlyIncome,
