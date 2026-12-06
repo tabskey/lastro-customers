@@ -12,14 +12,17 @@ public class CpfTests
     [InlineData("000.000.006-04")] // first check digit: remainder < 2 gives 0
     [InlineData("000.000.037-00")] // both check digits: remainder < 2 gives 0
     [InlineData("00000003700")]
-    public void IsValid_ValidCpf_ReturnsTrue(string cpf)
+    public void TryCreate_ValidCpf_ReturnsTrueWithCpf(string cpf)
     {
         // Arrange
+        var input = cpf;
+
         // Act
-        var result = Cpf.IsValid(cpf);
+        var result = Cpf.TryCreate(input, out var created);
 
         // Assert
         Assert.True(result);
+        Assert.NotNull(created);
     }
 
     [Theory]
@@ -33,14 +36,17 @@ public class CpfTests
     [InlineData("000.000.006-05")]
     [InlineData("000.000.037-10")]
     [InlineData("000.000.037-01")]
-    public void IsValid_WrongCheckDigit_ReturnsFalse(string cpf)
+    public void TryCreate_WrongCheckDigit_ReturnsFalseAndNull(string cpf)
     {
         // Arrange
+        var input = cpf;
+
         // Act
-        var result = Cpf.IsValid(cpf);
+        var result = Cpf.TryCreate(input, out var created);
 
         // Assert
         Assert.False(result);
+        Assert.Null(created);
     }
 
     [Theory]
@@ -64,14 +70,17 @@ public class CpfTests
     [InlineData("77777777777")]
     [InlineData("88888888888")]
     [InlineData("99999999999")]
-    public void IsValid_RepeatedDigits_ReturnsFalse(string cpf)
+    public void TryCreate_RepeatedDigits_ReturnsFalseAndNull(string cpf)
     {
         // Arrange
+        var input = cpf;
+
         // Act
-        var result = Cpf.IsValid(cpf);
+        var result = Cpf.TryCreate(input, out var created);
 
         // Assert
         Assert.False(result);
+        Assert.Null(created);
     }
 
     [Theory]
@@ -91,13 +100,71 @@ public class CpfTests
     [InlineData("529.982.247-2A")]
     [InlineData("abcdefghijk")]
     [InlineData("529.982.247-2x")]
-    public void IsValid_BadFormatOrEmpty_ReturnsFalse(string? cpf)
+    [InlineData("٥٢٩٩٨٢٢٤٧٢٥")] // non-ASCII Arabic-Indic digits
+    public void TryCreate_BadFormatOrEmpty_ReturnsFalseAndNull(string? cpf)
     {
         // Arrange
+        var input = cpf;
+
         // Act
-        var result = Cpf.IsValid(cpf);
+        var result = Cpf.TryCreate(input, out var created);
 
         // Assert
         Assert.False(result);
+        Assert.Null(created);
+    }
+
+    [Theory]
+    [InlineData("529.982.247-25", "52998224725")]
+    [InlineData("111.444.777-35", "11144477735")]
+    public void TryCreate_MaskedAndPlainForms_NormalizeToSameEqualCpf(string masked, string plain)
+    {
+        // Arrange
+        var maskedInput = masked;
+        var plainInput = plain;
+
+        // Act
+        var okMasked = Cpf.TryCreate(maskedInput, out var fromMasked);
+        var okPlain = Cpf.TryCreate(plainInput, out var fromPlain);
+
+        // Assert
+        Assert.True(okMasked);
+        Assert.True(okPlain);
+        Assert.Equal(plain, fromMasked!.Digits);
+        Assert.Equal(plain, fromPlain!.Digits);
+        Assert.Equal(fromMasked, fromPlain);
+    }
+
+    [Theory]
+    [InlineData("529.982.247-25", "***.***.***-25")]
+    [InlineData("11144477735", "***.***.***-35")]
+    [InlineData("000.000.037-00", "***.***.***-00")]
+    public void Masked_ValidCpf_HidesAllButLastTwoDigits(string cpf, string expected)
+    {
+        // Arrange
+        Cpf.TryCreate(cpf, out var created);
+
+        // Act
+        var masked = created!.Masked;
+
+        // Assert
+        Assert.Equal(expected, masked);
+    }
+
+    [Theory]
+    [InlineData("529.982.247-25", "***.***.***-25")]
+    [InlineData("11144477735", "***.***.***-35")]
+    public void ToString_ValidCpf_ReturnsMaskedWithoutFullDigits(string cpf, string expected)
+    {
+        // Arrange
+        Cpf.TryCreate(cpf, out var created);
+
+        // Act
+        var text = created!.ToString();
+
+        // Assert
+        Assert.Equal(expected, text);
+        Assert.DoesNotContain(created.Digits, text);
+        Assert.DoesNotContain(created.Digits[..9], text);
     }
 }
