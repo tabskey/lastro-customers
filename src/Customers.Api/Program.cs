@@ -2,6 +2,7 @@ using Customers.Api.Domain;
 using Customers.Api.Features.GetCustomerById;
 using Customers.Api.Features.RegisterCustomer;
 using Customers.Api.Infrastructure;
+using Customers.Api.Infrastructure.Logging;
 using Customers.Api.Infrastructure.RateLimiting;
 
 using MassTransit;
@@ -20,8 +21,11 @@ using Serilog.Formatting.Compact;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.UseSerilog((ctx, config) => config
+    // Config may set only MinimumLevel: a sink added via config would bypass CpfMaskingFormatter.
     .ReadFrom.Configuration(ctx.Configuration)
-    .WriteTo.Console(new RenderedCompactJsonFormatter()));
+    .Destructure.With(new CpfDestructuringPolicy())
+    // Last line of defence: masks any CPF in the final text, including EF Core and exception messages.
+    .WriteTo.Console(new CpfMaskingFormatter(new RenderedCompactJsonFormatter())));
 
 builder.Services.AddDbContext<CustomersDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Customers"))

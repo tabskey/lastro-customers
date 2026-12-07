@@ -4,6 +4,10 @@ Serviço de clientes do Lastro: cadastro, autenticação (JWT) e publicação do
 
 Estado atual: esqueleto .NET 10 (Minimal API) com Serilog em JSON e `/health`.
 
+Logs: o CPF é mascarado (`***.***.***-NN`) em toda saída de log, inclusive em exceções e nos logs do EF Core.
+
+A configuração do Serilog (`appsettings`) só pode definir `MinimumLevel`: um sink adicionado por config ignoraria o mascaramento do CPF.
+
 ## Como rodar
 
 ```bash
