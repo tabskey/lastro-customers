@@ -53,6 +53,16 @@ Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
 - `RateLimiting__Register__PermitLimit`, `RateLimiting__Register__WindowSeconds`, `RateLimiting__Register__SegmentsPerWindow`: limite do cadastro por IP (padrões 10, 60 e 6).
 - `ForwardedHeaders__KnownNetworks__0` (`__1`, ...): CIDRs dos proxies confiáveis, por exemplo `172.18.0.0/16`. Vazio por padrão. Sem proxy configurado, o `X-Forwarded-For` é ignorado de propósito, para impedir falsificação de IP e burla do rate limit, e vale o IP da conexão direta. O compose/nginx (T-602) precisa configurar essa rede. Em teste local, o localhost pode chegar como `::1`; nesse caso use `::1/128`. O endereço base do CIDR deve ter os bits de host zerados (`10.0.0.0/8`, não `10.0.0.5/8`); um CIDR inválido impede a inicialização.
 
+- `Jwt__PrivateKeyPath`: caminho do PEM da chave privada RSA que assina os JWT (RS256). Caminho relativo vale a partir de `src/Customers.Api`. Em dev, o `appsettings.Development.json` usa `../../../lastro/secrets/jwt-private.pem`, o que pressupõe o repo `lastro` clonado ao lado de `lastro-customers`; caso contrário, defina `Jwt__PrivateKeyPath`. O serviço não sobe sem a chave.
+
+## Chaves JWT
+
+Nenhuma chave é versionada: `secrets/` está no `.gitignore` do repo `lastro`. Para gerar as chaves de desenvolvimento (idempotente, nunca sobrescreve):
+
+```bash
+../lastro/scripts/dev-keys.sh
+```
+
 ## O que acontece em caso de falha
 
 - **RabbitMQ fora do ar:** o cadastro é confirmado normalmente, o evento `ClienteCadastrado` fica na tabela de outbox e o serviço de entrega o envia quando o broker voltar.
@@ -79,3 +89,7 @@ Para reproduzir o gate localmente:
 ```bash
 dotnet test /p:CollectCoverage=true
 ```
+
+## Próximos passos
+
+- Endpoint JWKS (`/.well-known/jwks.json`) para distribuir a chave pública e permitir rotação de chaves pelo `kid`.

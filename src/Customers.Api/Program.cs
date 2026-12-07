@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 
 using RabbitMQ.Client;
 
@@ -87,6 +88,15 @@ builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.Configure<PasswordHasherOptions>(o => o.IterationCount = PasswordHashing.IterationCount);
 builder.Services.AddSingleton<IPasswordHasher<Customer>, PasswordHasher<Customer>>();
+builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
+builder.Services.AddSingleton(sp =>
+{
+    var path = sp.GetRequiredService<IOptions<JwtOptions>>().Value.PrivateKeyPath;
+    // Relative paths resolve against the content root, not the working directory.
+    var full = string.IsNullOrWhiteSpace(path) ? path : Path.GetFullPath(path, builder.Environment.ContentRootPath);
+    return RsaKeyLoader.LoadPrivate(full);
+});
+builder.Services.AddSingleton<JwtTokenIssuer>();
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<RegisterCustomerHandler>();
 builder.Services.AddScoped<GetCustomerByIdHandler>();
@@ -108,6 +118,9 @@ var app = builder.Build();
 
 // Fail fast at startup if the embedded password blocklist is missing, instead of on the first registration.
 _ = CommonPasswords.Contains(string.Empty);
+
+// Fail fast if the JWT private key is missing or invalid. After Build() so `dotnet ef` (which stops at Build) needs no key.
+_ = app.Services.GetRequiredService<JwtTokenIssuer>();
 
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
