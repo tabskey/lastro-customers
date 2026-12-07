@@ -10,6 +10,9 @@ public class CustomerRepository(CustomersDbContext db) : ICustomerRepository
     private const int UniqueIndexViolation = 2601;
     private const int UniqueConstraintViolation = 2627;
 
+    public Task<Customer?> GetByIdAsync(Guid id, CancellationToken ct) =>
+        db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct);
+
     public Task<bool> ExistsAsync(Cpf cpf, string email, CancellationToken ct) =>
         db.Customers.AnyAsync(c => c.Cpf == cpf || c.Email == email, ct);
 

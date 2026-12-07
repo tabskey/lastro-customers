@@ -1,4 +1,5 @@
 using Customers.Api.Domain;
+using Customers.Api.Features.GetCustomerById;
 using Customers.Api.Features.RegisterCustomer;
 using Customers.Api.Infrastructure;
 
@@ -79,6 +80,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IPasswordHasher<Customer>, PasswordHasher<Customer>>();
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<RegisterCustomerHandler>();
+builder.Services.AddScoped<GetCustomerByIdHandler>();
 
 var app = builder.Build();
 
@@ -86,5 +88,6 @@ app.UseExceptionHandler();
 
 app.MapHealthChecks("/health");
 app.MapRegisterCustomer();
+app.MapGetCustomerById();
 
 app.Run();

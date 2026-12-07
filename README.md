@@ -27,6 +27,16 @@ curl -i -X POST http://localhost:5000/api/v1/clientes -H 'Content-Type: applicat
 - `400`: erro de validação (campos ausentes ou inválidos, menor de 18 anos, renda negativa), no formato `ValidationProblem`.
 - `409`: CPF ou e-mail já cadastrado. A mensagem é genérica de propósito, para não revelar qual campo existe.
 
+`GET /api/v1/clientes/{id}` consulta um cliente pelo id.
+
+```bash
+curl -i http://localhost:5000/api/v1/clientes/<id>
+```
+
+- `200`: dados do cliente, com o CPF mascarado (`***.***.***-25`). Nunca devolve a senha.
+- `404`: cliente não encontrado (ou id que não é GUID).
+- Por enquanto o endpoint é público; a autenticação JWT e a checagem de dono chegam no T-207.
+
 ## Variáveis de ambiente
 
 Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
