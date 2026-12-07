@@ -4,6 +4,7 @@ using Customers.Api.Features.RegisterCustomer;
 using Customers.Api.Infrastructure;
 using Customers.Api.Infrastructure.Logging;
 using Customers.Api.Infrastructure.RateLimiting;
+using Customers.Api.Infrastructure.Security;
 
 using MassTransit;
 
@@ -23,6 +24,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog((ctx, config) => config
     // Config may set only MinimumLevel: a sink added via config would bypass CpfMaskingFormatter.
     .ReadFrom.Configuration(ctx.Configuration)
+    .Destructure.With(new SensitiveDataDestructuringPolicy())
     .Destructure.With(new CpfDestructuringPolicy())
     // Last line of defence: masks any CPF in the final text, including EF Core and exception messages.
     .WriteTo.Console(new CpfMaskingFormatter(new RenderedCompactJsonFormatter())));
@@ -83,6 +85,7 @@ builder.Services.AddHealthChecks()
 
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.Configure<PasswordHasherOptions>(o => o.IterationCount = PasswordHashing.IterationCount);
 builder.Services.AddSingleton<IPasswordHasher<Customer>, PasswordHasher<Customer>>();
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<RegisterCustomerHandler>();
@@ -102,6 +105,9 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
         o, builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? []));
 
 var app = builder.Build();
+
+// Fail fast at startup if the embedded password blocklist is missing, instead of on the first registration.
+_ = CommonPasswords.Contains(string.Empty);
 
 app.UseForwardedHeaders();
 app.UseExceptionHandler();

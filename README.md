@@ -6,6 +6,8 @@ Estado atual: esqueleto .NET 10 (Minimal API) com Serilog em JSON e `/health`.
 
 Logs: o CPF é mascarado (`***.***.***-NN`) em toda saída de log, inclusive em exceções e nos logs do EF Core.
 
+Senha: a política segue o NIST SP 800-63B rev. 4 (15 a 128 caracteres, sem regras de composição), a senha é normalizada em NFC e comparada com uma lista de 10.898 senhas vazadas de 15+ caracteres do [SecLists](https://github.com/danielmiessler/SecLists) (licença MIT, ver [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)); o hash usa 210 mil iterações e o corpo do cadastro é limitado a 16 KB. Entidades nunca vão para o log, apenas ids.
+
 A configuração do Serilog (`appsettings`) só pode definir `MinimumLevel`: um sink adicionado por config ignoraria o mascaramento do CPF.
 
 ## Como rodar

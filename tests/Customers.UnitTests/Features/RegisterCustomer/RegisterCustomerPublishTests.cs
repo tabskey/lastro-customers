@@ -31,7 +31,7 @@ public class RegisterCustomerPublishTests
     }
 
     private static RegisterCustomerRequest ValidRequest() => new(
-        "Maria Silva", "529.982.247-25", "maria@example.com", new DateOnly(1990, 1, 1), 1234.56m, "the-password");
+        "Maria Silva", "529.982.247-25", "maria@example.com", new DateOnly(1990, 1, 1), 1234.56m, "the-password-is-long-enough");
 
     [Fact]
     public async Task HandleAsync_ValidRequest_PublishesClienteCadastradoThroughHarness()

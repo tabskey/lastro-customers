@@ -2,6 +2,8 @@ using System.Diagnostics;
 
 using Customers.Api.Domain;
 
+using Customers.Api.Infrastructure.Security;
+
 using Lastro.Contracts;
 
 using MassTransit;
@@ -22,7 +24,8 @@ public sealed class RegisterCustomerHandler(
 
         Cpf.TryCreate(request.Cpf, out var cpf);
         // PasswordHasher ignores the user, and the Customer needs the hash before it exists.
-        var hash = hasher.HashPassword(null!, request.Password!);
+        // The T-203 login must normalize the password the same way (NFC) before verifying.
+        var hash = hasher.HashPassword(null!, PasswordHashing.Normalize(request.Password!));
 
         var created = Customer.Create(request.Name, cpf!, request.Email, request.BirthDate!.Value,
             request.MonthlyIncome!.Value, hash, time);

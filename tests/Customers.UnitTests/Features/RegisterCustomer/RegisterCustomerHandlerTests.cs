@@ -14,7 +14,7 @@ namespace Customers.UnitTests.Features.RegisterCustomer;
 
 public class RegisterCustomerHandlerTests
 {
-    private const string PlainPassword = "the-password";
+    private const string PlainPassword = "the-password-is-long-enough";
     private const string Hash = "hashed-by-hasher";
 
     private readonly ICustomerRepository _repository = Substitute.For<ICustomerRepository>();
