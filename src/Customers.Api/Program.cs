@@ -2,9 +2,11 @@ using Customers.Api.Domain;
 using Customers.Api.Features.GetCustomerById;
 using Customers.Api.Features.RegisterCustomer;
 using Customers.Api.Infrastructure;
+using Customers.Api.Infrastructure.RateLimiting;
 
 using MassTransit;
 
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -82,9 +84,24 @@ builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<RegisterCustomerHandler>();
 builder.Services.AddScoped<GetCustomerByIdHandler>();
 
+var registerLimit = builder.Configuration.GetSection("RateLimiting:Register").Get<RegisterRateLimitOptions>()
+    ?? new RegisterRateLimitOptions();
+builder.Services.AddRateLimiter(o =>
+{
+    o.OnRejected = RateLimitPolicies.OnRejected(registerLimit.WindowSeconds);
+    o.AddPolicy(RateLimitPolicies.Register, ctx => RateLimitPolicies.RegisterPartition(ctx, registerLimit));
+});
+
+// Trust X-Forwarded-For only from configured proxies; the defaults trust loopback and would allow IP spoofing.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    ForwardedHeadersSetup.Configure(
+        o, builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? []));
+
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
+app.UseRateLimiter();
 
 app.MapHealthChecks("/health");
 app.MapRegisterCustomer();
