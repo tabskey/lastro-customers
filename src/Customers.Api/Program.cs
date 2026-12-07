@@ -1,6 +1,19 @@
+using Customers.Api.Domain;
+using Customers.Api.Features.GetCustomerById;
+using Customers.Api.Features.RegisterCustomer;
 using Customers.Api.Infrastructure;
+using Customers.Api.Infrastructure.Logging;
+using Customers.Api.Infrastructure.RateLimiting;
 
+using MassTransit;
+
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+
+using RabbitMQ.Client;
 
 using Serilog;
 using Serilog.Formatting.Compact;
@@ -8,16 +21,94 @@ using Serilog.Formatting.Compact;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.UseSerilog((ctx, config) => config
+    // Config may set only MinimumLevel: a sink added via config would bypass CpfMaskingFormatter.
     .ReadFrom.Configuration(ctx.Configuration)
-    .WriteTo.Console(new RenderedCompactJsonFormatter()));
+    .Destructure.With(new CpfDestructuringPolicy())
+    // Last line of defence: masks any CPF in the final text, including EF Core and exception messages.
+    .WriteTo.Console(new CpfMaskingFormatter(new RenderedCompactJsonFormatter())));
 
 builder.Services.AddDbContext<CustomersDbContext>(o =>
-    o.UseSqlServer(builder.Configuration.GetConnectionString("Customers")));
+    o.UseSqlServer(builder.Configuration.GetConnectionString("Customers"))
+        // SQL Server unique-violation messages carry the key value (the CPF), so keep them out of Error logs.
+        .ConfigureWarnings(w => w.Log(
+            (CoreEventId.SaveChangesFailed, LogLevel.Debug), (RelationalEventId.CommandError, LogLevel.Debug))));
 
-builder.Services.AddHealthChecks().AddDbContextCheck<CustomersDbContext>();
+var rabbitHost = builder.Configuration["RabbitMq:Host"]
+    ?? throw new InvalidOperationException("RabbitMq:Host is not configured");
+var rabbitUser = builder.Configuration["RabbitMq:Username"]
+    ?? throw new InvalidOperationException("RabbitMq:Username is not configured");
+var rabbitPassword = builder.Configuration["RabbitMq:Password"]
+    ?? throw new InvalidOperationException("RabbitMq:Password is not configured");
+
+builder.Services.AddMassTransit(x =>
+{
+    x.AddEntityFrameworkOutbox<CustomersDbContext>(o =>
+    {
+        o.UseSqlServer();
+        o.UseBusOutbox();
+    });
+    x.UsingRabbitMq((ctx, cfg) =>
+    {
+        cfg.Host(rabbitHost, "/", h =>
+        {
+            h.Username(rabbitUser);
+            h.Password(rabbitPassword);
+        });
+        cfg.ConfigureEndpoints(ctx);
+    });
+});
+
+// MassTransit's own bus check only watches receive endpoints; this service has none, so it never notices a lost broker.
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<CustomersDbContext>()
+    .AddAsyncCheck("rabbitmq", async ct =>
+    {
+        var factory = new ConnectionFactory
+        {
+            HostName = rabbitHost,
+            UserName = rabbitUser,
+            Password = rabbitPassword,
+            RequestedConnectionTimeout = TimeSpan.FromSeconds(3),
+        };
+        try
+        {
+            await using var connection = await factory.CreateConnectionAsync(ct);
+            return HealthCheckResult.Healthy();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return HealthCheckResult.Unhealthy($"RabbitMQ unreachable: {ex.GetType().Name}");
+        }
+    });
+
+builder.Services.AddProblemDetails();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IPasswordHasher<Customer>, PasswordHasher<Customer>>();
+builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
+builder.Services.AddScoped<RegisterCustomerHandler>();
+builder.Services.AddScoped<GetCustomerByIdHandler>();
+
+var registerLimit = builder.Configuration.GetSection("RateLimiting:Register").Get<RegisterRateLimitOptions>()
+    ?? new RegisterRateLimitOptions();
+builder.Services.AddRateLimiter(o =>
+{
+    o.OnRejected = RateLimitPolicies.OnRejected(registerLimit.WindowSeconds);
+    o.AddPolicy(RateLimitPolicies.Register, ctx => RateLimitPolicies.RegisterPartition(ctx, registerLimit));
+});
+
+// Trust X-Forwarded-For only from configured proxies; the defaults trust loopback and would allow IP spoofing.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    ForwardedHeadersSetup.Configure(
+        o, builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? []));
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
+app.UseExceptionHandler();
+app.UseRateLimiter();
+
 app.MapHealthChecks("/health");
+app.MapRegisterCustomer();
+app.MapGetCustomerById();
 
 app.Run();
