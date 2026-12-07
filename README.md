@@ -32,6 +32,14 @@ curl -i -X POST http://localhost:5000/api/v1/clientes -H 'Content-Type: applicat
 Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
 
 - `ConnectionStrings__Customers`: connection string do SQL Server. Em produção ou em qualquer ambiente que não seja dev, use essa variável de ambiente, porque a string do `appsettings.Development.json` serve só para desenvolvimento local.
+- `RabbitMq__Host`, `RabbitMq__Username`, `RabbitMq__Password`: conexão com o RabbitMQ. Os valores do `appsettings.Development.json` servem só para desenvolvimento local; em produção use variáveis de ambiente.
+
+## O que acontece em caso de falha
+
+- **RabbitMQ fora do ar:** o cadastro é confirmado normalmente, o evento `ClienteCadastrado` fica na tabela de outbox e o serviço de entrega o envia quando o broker voltar.
+- **Falha no banco ou CPF/e-mail duplicado:** nenhum cliente e nenhum evento são gravados.
+- **Entrega at-least-once:** uma mensagem pode chegar mais de uma vez, então os consumidores devem deduplicar (o inbox em proposals, ARCHITECTURE §9).
+- O endpoint `/health` reporta o estado do banco e do RabbitMQ.
 
 ## Migrations
 

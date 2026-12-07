@@ -24,7 +24,8 @@ public class CustomerRepository(CustomersDbContext db) : ICustomerRepository
         catch (DbUpdateException ex) when (ex.InnerException is SqlException
         { Number: UniqueIndexViolation or UniqueConstraintViolation })
         {
-            db.Entry(customer).State = EntityState.Detached;
+            // Also discards the pending outbox rows, so a rejected registration never publishes.
+            db.ChangeTracker.Clear();
             return false;
         }
     }

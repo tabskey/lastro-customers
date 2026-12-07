@@ -2,13 +2,18 @@ using System.Diagnostics;
 
 using Customers.Api.Domain;
 
+using Lastro.Contracts;
+
+using MassTransit;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 
 namespace Customers.Api.Features.RegisterCustomer;
 
 public sealed class RegisterCustomerHandler(
-    ICustomerRepository repository, IPasswordHasher<Customer> hasher, TimeProvider time)
+    ICustomerRepository repository, IPasswordHasher<Customer> hasher, TimeProvider time,
+    IPublishEndpoint publisher)
 {
     public async Task<IResult> HandleAsync(RegisterCustomerRequest request, CancellationToken ct)
     {
@@ -35,8 +40,15 @@ public sealed class RegisterCustomerHandler(
         }
 
         var customer = created.Value!;
-        if (await repository.ExistsAsync(customer.Cpf, customer.Email, ct)
-            || !await repository.AddAsync(customer, ct))
+        if (await repository.ExistsAsync(customer.Cpf, customer.Email, ct))
+        {
+            return TypedResults.Problem(statusCode: 409, title: "CPF ou e-mail já cadastrado.");
+        }
+
+        // With the bus outbox this only queues a row; it is saved in the same transaction as the customer.
+        await publisher.Publish(new ClienteCadastrado(customer.Id, customer.Name, customer.Cpf.Digits,
+            customer.BirthDate, customer.MonthlyIncome, time.GetUtcNow()), ct);
+        if (!await repository.AddAsync(customer, ct))
         {
             return TypedResults.Problem(statusCode: 409, title: "CPF ou e-mail já cadastrado.");
         }
