@@ -1,8 +1,8 @@
 # lastro-customers
 
-Serviço de clientes do Lastro: cadastro, autenticação (JWT) e publicação do evento `ClienteCadastrado`. Faz parte do projeto [lastro](https://github.com/tabskey/lastro), onde estão a visão geral, a `ARCHITECTURE.md` e o `ROADMAP.md`.
+Serviço de clientes do Lastro: cadastro, autenticação (JWT RS256 + refresh), seed de demonstração e publicação do evento `ClienteCadastrado`. Faz parte do projeto [lastro](https://github.com/tabskey/lastro), onde estão a visão geral, a `ARCHITECTURE.md` e o `ROADMAP.md`.
 
-Estado atual: esqueleto .NET 10 (Minimal API) com Serilog em JSON e `/health`.
+Estado atual: .NET 10 (Minimal API) com cadastro, consulta por id, rate limit, outbox no SQL Server, seed, autenticação (login, refresh com rotação, logout, `GET /clientes/{id}` com dono), Serilog em JSON e `/health`.
 
 Logs: o CPF é mascarado (`***.***.***-NN`) em toda saída de log, inclusive em exceções e nos logs do EF Core.
 
@@ -27,7 +27,7 @@ Requer o .NET 10 SDK.
 `POST /api/v1/clientes` cadastra um cliente.
 
 ```bash
-curl -i -X POST http://localhost:5000/api/v1/clientes -H 'Content-Type: application/json' \
+curl -i -X POST http://localhost:5171/api/v1/clientes -H 'Content-Type: application/json' \
   -d '{"name":"Maria Silva","cpf":"529.982.247-25","email":"maria@example.com","birthDate":"1990-01-01","monthlyIncome":3500.00,"password":"s3nha-forte"}'
 ```
 
@@ -39,7 +39,7 @@ curl -i -X POST http://localhost:5000/api/v1/clientes -H 'Content-Type: applicat
 `GET /api/v1/clientes/{id}` consulta um cliente pelo id.
 
 ```bash
-curl -i http://localhost:5000/api/v1/clientes/<id> -H 'Authorization: Bearer <access token>'
+curl -i http://localhost:5171/api/v1/clientes/<id> -H 'Authorization: Bearer <access token>'
 ```
 
 - `200`: dados do cliente, com o CPF mascarado (`***.***.***-25`). Nunca devolve a senha.
@@ -50,7 +50,7 @@ curl -i http://localhost:5000/api/v1/clientes/<id> -H 'Authorization: Bearer <ac
 `POST /api/v1/auth/login` autentica por e-mail e senha.
 
 ```bash
-curl -i -X POST http://localhost:5000/api/v1/auth/login -H 'Content-Type: application/json' \
+curl -i -X POST http://localhost:5171/api/v1/auth/login -H 'Content-Type: application/json' \
   -d '{"email":"maria@example.com","password":"s3nha-forte-e-longa"}'
 ```
 
@@ -62,7 +62,7 @@ curl -i -X POST http://localhost:5000/api/v1/auth/login -H 'Content-Type: applic
 `POST /api/v1/auth/refresh` troca o refresh token do cookie `lastro_refresh` por um novo par (sem corpo).
 
 ```bash
-curl -i -X POST http://localhost:5000/api/v1/auth/refresh -b cookies.txt -c cookies.txt
+curl -i -X POST http://localhost:5171/api/v1/auth/refresh -b cookies.txt -c cookies.txt
 ```
 
 - `200`: mesmo corpo do login e um novo cookie. Há rotação: cada refresh token vale uma vez só e o novo fica na mesma família.
@@ -75,7 +75,7 @@ curl -i -X POST http://localhost:5000/api/v1/auth/refresh -b cookies.txt -c cook
 `POST /api/v1/auth/logout` revoga o refresh token do cookie `lastro_refresh` e limpa o cookie (sem corpo).
 
 ```bash
-curl -i -X POST http://localhost:5000/api/v1/auth/logout -b cookies.txt -c cookies.txt
+curl -i -X POST http://localhost:5171/api/v1/auth/logout -b cookies.txt -c cookies.txt
 ```
 
 - `204`: sempre, inclusive com cookie ausente, desconhecido, expirado ou já revogado (idempotente). O cookie é apagado.
@@ -89,13 +89,19 @@ Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
 
 - `ConnectionStrings__Customers`: connection string do SQL Server. Em produção ou em qualquer ambiente que não seja dev, use essa variável de ambiente, porque a string do `appsettings.Development.json` serve só para desenvolvimento local.
 - `RabbitMq__Host`, `RabbitMq__Username`, `RabbitMq__Password`: conexão com o RabbitMQ. Os valores do `appsettings.Development.json` servem só para desenvolvimento local; em produção use variáveis de ambiente.
+- `Seed__Enabled`: cria os clientes de demonstração na subida (padrão `false`; `true` no compose). Veja "Seed de demonstração".
 - `RateLimiting__Register__PermitLimit`, `RateLimiting__Register__WindowSeconds`, `RateLimiting__Register__SegmentsPerWindow`: limite do cadastro por IP (padrões 10, 60 e 6).
 - `RateLimiting__Login__PermitLimit`, `RateLimiting__Login__WindowSeconds`, `RateLimiting__Login__SegmentsPerWindow`: limite do login por IP (padrões 5, 60 e 6).
 - `RateLimiting__Refresh__PermitLimit`, `RateLimiting__Refresh__WindowSeconds`, `RateLimiting__Refresh__SegmentsPerWindow`: limite do refresh por IP (padrões 10, 60 e 6).
-- `ForwardedHeaders__KnownNetworks__0` (`__1`, ...): CIDRs dos proxies confiáveis, por exemplo `172.18.0.0/16`. Vazio por padrão. Sem proxy configurado, o `X-Forwarded-For` é ignorado de propósito, para impedir falsificação de IP e burla do rate limit, e vale o IP da conexão direta. O compose/nginx (T-602) precisa configurar essa rede. Em teste local, o localhost pode chegar como `::1`; nesse caso use `::1/128`. O endereço base do CIDR deve ter os bits de host zerados (`10.0.0.0/8`, não `10.0.0.5/8`); um CIDR inválido impede a inicialização.
-
+- `ForwardedHeaders__KnownNetworks__0` (`__1`, ...): CIDRs dos proxies confiáveis, por exemplo `172.18.0.0/16`. Vazio por padrão. Sem proxy configurado, o `X-Forwarded-For` é ignorado de propósito, para impedir falsificação de IP e burla do rate limit, e vale o IP da conexão direta. O compose atual não define essa variável porque não há proxy na frente da API; quando o nginx do `lastro-web` entrar, a rede dele precisa ser configurada aqui. Em teste local, o localhost pode chegar como `::1`; nesse caso use `::1/128`. O endereço base do CIDR deve ter os bits de host zerados (`10.0.0.0/8`, não `10.0.0.5/8`); um CIDR inválido impede a inicialização.
 - `Jwt__RefreshTokenLifetimeHours`: validade do refresh token e do cookie, em horas (padrão 24).
 - `Jwt__PrivateKeyPath`: caminho do PEM da chave privada RSA que assina os JWT (RS256). Caminho relativo vale a partir de `src/Customers.Api`. Em dev, o `appsettings.Development.json` usa `../../../lastro/secrets/jwt-private.pem`, o que pressupõe o repo `lastro` clonado ao lado de `lastro-customers`; caso contrário, defina `Jwt__PrivateKeyPath`. O serviço não sobe sem a chave.
+
+## Seed de demonstração
+
+Com `Seed__Enabled=true` (padrão `false`), a API cria na subida três clientes de demonstração (`negado`, `basico`, `premium`) pelo mesmo fluxo do cadastro, então `ClienteCadastrado` é publicado e o proposals e o cards reagem normalmente. É idempotente: quem já existe é ignorado. Uma falha no seed é logada (só o tipo da exceção) e não derruba a API. Os perfis e as senhas de demonstração estão no README do repo `lastro`.
+
+Se o CPF ou o e-mail de um perfil já estiver em uso, o seed ignora esse perfil (é a idempotência); por isso uma demo limpa exige um banco novo (`docker compose down -v` no repo `lastro`).
 
 ## Chaves JWT
 
@@ -126,6 +132,16 @@ Parâmetros fixos em `JwtValidation.Parameters`: algoritmo RS256, `typ` JWT, iss
 - **Entrega at-least-once:** uma mensagem pode chegar mais de uma vez, então os consumidores devem deduplicar (o inbox em proposals, ARCHITECTURE §9).
 - O endpoint `/health` reporta o estado do banco e do RabbitMQ.
 
+## Decisões técnicas
+
+- **Outbox transacional (EF Core):** o cliente e o `ClienteCadastrado` são gravados na mesma transação, então nunca existe cliente sem evento.
+- **`409` genérico** para CPF ou e-mail duplicado, para não revelar qual dos dois já está cadastrado.
+- **Rate limit por IP** com janela deslizante no cadastro, e `X-Forwarded-For` só de proxies confiáveis.
+- **LGPD:** CPF mascarado nos logs (inclusive nos do EF Core) e nas respostas; os logs levam ids, nunca a entidade.
+- **JWT RS256:** assinado aqui com a chave privada; as outras APIs validam só com a pública. Refresh opaco com hash no banco, rotação e revogação da família no reuso.
+- **Senha (NIST SP 800-63B rev. 4):** 15 a 128 caracteres, NFC, blocklist local e Have I Been Pwned por k-anonymity (fail-open).
+- **Seed pelo handler de cadastro**, e não por insert direto, para que o proposals e o cards recebam os eventos reais.
+
 ## Migrations
 
 As migrations ficam em `src/Customers.Api/Infrastructure/Migrations` e **não** são aplicadas na inicialização da API.
@@ -135,6 +151,16 @@ dotnet tool restore
 dotnet ef migrations add <Name> -p src/Customers.Api -o Infrastructure/Migrations
 dotnet ef database update -p src/Customers.Api
 ```
+
+## Docker
+
+`Dockerfile` multi-stage (`dotnet/sdk:10.0` para `dotnet/aspnet:10.0`), roda como usuário não-root e escuta em `8080`. A imagem não leva `appsettings.Development.json` nem segredos: toda a configuração entra por variáveis de ambiente (veja "Variáveis de ambiente").
+
+```bash
+docker build -t lastro-customers .
+```
+
+O alvo `migrator` gera um bundle de migrations do EF Core (`docker build --target migrator -t lastro-customers-migrator .`). Ele aplica só as migrations pendentes na connection string `ConnectionStrings__Customers` e termina. O compose do repo `lastro` o roda como job de execução única antes da API.
 
 ## CI
 
