@@ -68,6 +68,16 @@ dotnet ef migrations add <Name> -p src/Customers.Api -o Infrastructure/Migration
 dotnet ef database update -p src/Customers.Api
 ```
 
+## Docker
+
+`Dockerfile` multi-stage (`dotnet/sdk:10.0` para `dotnet/aspnet:10.0`), roda como usuário não-root e escuta em `8080`. A imagem não leva `appsettings.Development.json` nem segredos: toda a configuração entra por variáveis de ambiente (veja "Variáveis de ambiente").
+
+```bash
+docker build -t lastro-customers .
+```
+
+O alvo `migrator` gera um bundle de migrations do EF Core (`docker build --target migrator -t lastro-customers-migrator .`). Ele aplica só as migrations pendentes na connection string `ConnectionStrings__Customers` e termina. O compose do repo `lastro` o roda como job de execução única antes da API.
+
 ## CI
 
 O GitHub Actions (`.github/workflows/ci.yml`) roda em push na `main` e em PRs: `dotnet format --verify-no-changes`, `dotnet build -warnaserror` e `dotnet test` com coverlet. Falha se a cobertura de linhas ficar abaixo de 80% (todo o código conta, exceto Infrastructure e Program.cs).
