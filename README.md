@@ -37,12 +37,13 @@ curl -i -X POST http://localhost:5000/api/v1/clientes -H 'Content-Type: applicat
 `GET /api/v1/clientes/{id}` consulta um cliente pelo id.
 
 ```bash
-curl -i http://localhost:5000/api/v1/clientes/<id>
+curl -i http://localhost:5000/api/v1/clientes/<id> -H 'Authorization: Bearer <access token>'
 ```
 
 - `200`: dados do cliente, com o CPF mascarado (`***.***.***-25`). Nunca devolve a senha.
 - `404`: cliente não encontrado (ou id que não é GUID).
-- Por enquanto o endpoint é público; a autenticação JWT e a checagem de dono chegam no T-207.
+- `401`: sem header `Authorization: Bearer <access token>` (obtido no login/refresh) ou com token inválido.
+- `404`: também quando o id não é o `sub` do token, sem corpo, igual ao cliente inexistente (o chamador não distingue os dois casos).
 
 `POST /api/v1/auth/login` autentica por e-mail e senha.
 
@@ -106,7 +107,7 @@ Nenhuma chave é versionada: `secrets/` está no `.gitignore` do repo `lastro`. 
 
 Parâmetros fixos em `JwtValidation.Parameters`: algoritmo RS256, `typ` JWT, issuer `lastro-customers`, audience `lastro`, tolerância de relógio de 30 s. Os claims não são remapeados, então `sub` continua `sub`.
 
-`RequireOwner("<param>")` protege uma rota: 401 sem token ou com token inválido; 404 quando o id da rota não é o `sub` do token (o chamador não distingue "não é seu" de "não existe"). Ainda não é aplicado a nenhuma rota (T-207).
+`RequireOwner("<param>")` protege uma rota: 401 sem token ou com token inválido; 404 quando o id da rota não é o `sub` do token (o chamador não distingue "não é seu" de "não existe"). Protege `GET /api/v1/clientes/{id}`.
 
 ### Como reaproveitar em proposals e cards
 
