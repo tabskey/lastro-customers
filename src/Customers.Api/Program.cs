@@ -1,5 +1,6 @@
 using Customers.Api.Domain;
 using Customers.Api.Features.Auth.Login;
+using Customers.Api.Features.Auth.Logout;
 using Customers.Api.Features.Auth.Refresh;
 using Customers.Api.Features.GetCustomerById;
 using Customers.Api.Features.RegisterCustomer;
@@ -105,6 +106,7 @@ builder.Services.AddSingleton<IRefreshTokenGenerator, CryptoRefreshTokenGenerato
 builder.Services.AddSingleton<DummyPasswordHash>();
 builder.Services.AddScoped<LoginHandler>();
 builder.Services.AddScoped<RefreshHandler>();
+builder.Services.AddScoped<LogoutHandler>();
 builder.Services.AddScoped<RegisterCustomerHandler>();
 builder.Services.AddScoped<GetCustomerByIdHandler>();
 
@@ -144,6 +146,7 @@ app.MapHealthChecks("/health");
 app.MapRegisterCustomer();
 app.MapLogin();
 app.MapRefresh();
+app.MapLogout();
 app.MapGetCustomerById();
 
 app.Run();

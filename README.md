@@ -69,6 +69,17 @@ curl -i -X POST http://localhost:5000/api/v1/auth/refresh -b cookies.txt -c cook
 - Contrato do cliente: refreshes concorrentes com o mesmo cookie contam como reuso e revogam a sessão inteira. Por isso o cliente DEVE serializar o `/auth/refresh` (single-flight): uma promise em andamento por aba e `navigator.locks` entre abas.
 - Próximo passo: um tempo de vida absoluto da família (hoje cada rotação renova 24 h, então a sessão pode durar indefinidamente).
 
+`POST /api/v1/auth/logout` revoga o refresh token do cookie `lastro_refresh` e limpa o cookie (sem corpo).
+
+```bash
+curl -i -X POST http://localhost:5000/api/v1/auth/logout -b cookies.txt -c cookies.txt
+```
+
+- `204`: sempre, inclusive com cookie ausente, desconhecido, expirado ou já revogado (idempotente). O cookie é apagado.
+- Revoga a família inteira, ou seja, a sessão toda. O log registra só o id do cliente (Information "Logout for customer").
+- `429`: compartilha o limite por IP do refresh, com `Retry-After`.
+- Não exige access token: o cookie é `SameSite=Strict` com `Path=/api/v1/auth`, então só chega a rotas de auth do mesmo site.
+
 ## Variáveis de ambiente
 
 Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
