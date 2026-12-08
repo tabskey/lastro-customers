@@ -94,6 +94,17 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.Configure<PasswordHasherOptions>(o => o.IterationCount = PasswordHashing.IterationCount);
 builder.Services.AddSingleton<IPasswordHasher<Customer>, PasswordHasher<Customer>>();
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
+builder.Services.AddOptions<PasswordBreachCheckOptions>()
+    .Bind(builder.Configuration.GetSection("PasswordBreachCheck"))
+    .Validate(o => o.TimeoutSeconds > 0, "PasswordBreachCheck:TimeoutSeconds must be > 0")
+    .ValidateOnStart();
+builder.Services.AddHttpClient<IBreachedPasswordChecker, HibpPasswordChecker>(c =>
+{
+    c.BaseAddress = new Uri("https://api.pwnedpasswords.com/");
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("lastro-customers");
+})
+// The request URL carries the SHA-1 prefix of the password; default HttpClient logging would write it.
+.RemoveAllLoggers();
 builder.Services.AddSingleton(sp =>
 {
     var path = sp.GetRequiredService<IOptions<JwtOptions>>().Value.PrivateKeyPath;

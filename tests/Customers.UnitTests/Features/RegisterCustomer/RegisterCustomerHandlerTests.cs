@@ -20,6 +20,7 @@ public class RegisterCustomerHandlerTests
     private readonly ICustomerRepository _repository = Substitute.For<ICustomerRepository>();
     private readonly IPasswordHasher<Customer> _hasher = Substitute.For<IPasswordHasher<Customer>>();
     private readonly IPublishEndpoint _publisher = Substitute.For<IPublishEndpoint>();
+    private readonly IBreachedPasswordChecker _checker = Substitute.For<IBreachedPasswordChecker>();
     private readonly FakeTimeProvider _time =
         new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
 
@@ -30,7 +31,7 @@ public class RegisterCustomerHandlerTests
         _repository.AddAsync(Arg.Any<Customer>(), Arg.Any<CancellationToken>()).Returns(true);
     }
 
-    private RegisterCustomerHandler Sut() => new(_repository, _hasher, _time, _publisher);
+    private RegisterCustomerHandler Sut() => new(_repository, _hasher, _time, _publisher, _checker);
 
     private static RegisterCustomerRequest ValidRequest() => new(
         "Maria Silva", "529.982.247-25", "  Maria@Example.COM ", new DateOnly(1990, 1, 1), 1000m, PlainPassword);

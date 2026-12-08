@@ -15,17 +15,26 @@ namespace Customers.Api.Features.RegisterCustomer;
 
 public sealed class RegisterCustomerHandler(
     ICustomerRepository repository, IPasswordHasher<Customer> hasher, TimeProvider time,
-    IPublishEndpoint publisher)
+    IPublishEndpoint publisher, IBreachedPasswordChecker breachedPasswords)
 {
     public async Task<IResult> HandleAsync(RegisterCustomerRequest request, CancellationToken ct)
     {
         var errors = RegisterCustomerValidator.Validate(request);
         if (errors.Count > 0) return TypedResults.ValidationProblem(errors);
 
+        var password = PasswordHashing.Normalize(request.Password!);
+        if (await breachedPasswords.IsBreachedAsync(password, ct))
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["password"] = ["Esta senha apareceu em vazamentos de dados. Escolha outra."],
+            });
+        }
+
         Cpf.TryCreate(request.Cpf, out var cpf);
         // PasswordHasher ignores the user, and the Customer needs the hash before it exists.
         // The T-203 login must normalize the password the same way (NFC) before verifying.
-        var hash = hasher.HashPassword(null!, PasswordHashing.Normalize(request.Password!));
+        var hash = hasher.HashPassword(null!, password);
 
         var created = Customer.Create(request.Name, cpf!, request.Email, request.BirthDate!.Value,
             request.MonthlyIncome!.Value, hash, time);

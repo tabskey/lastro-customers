@@ -29,7 +29,7 @@ public class RegisterCustomerResponseLeakTests
         _repository.AddAsync(Arg.Any<Customer>(), Arg.Any<CancellationToken>()).Returns(true);
     }
 
-    private RegisterCustomerHandler Sut() => new(_repository, _hasher, _time, _publisher);
+    private RegisterCustomerHandler Sut() => new(_repository, _hasher, _time, _publisher, Substitute.For<IBreachedPasswordChecker>());
 
     private static RegisterCustomerRequest ValidRequest(string password = Secret) => new(
         "Maria Silva", "529.982.247-25", "maria@example.com", new DateOnly(1990, 1, 1), 1000m, password);

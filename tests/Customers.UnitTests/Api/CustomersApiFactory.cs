@@ -39,6 +39,7 @@ public sealed class CustomersApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Customers",
             "Server=127.0.0.1,1;Database=x;User Id=x;Password=x;Connect Timeout=1;TrustServerCertificate=True");
         builder.UseSetting("Jwt:PrivateKeyPath", _keyPath);
+        builder.UseSetting("PasswordBreachCheck:Enabled", "false");
         builder.ConfigureTestServices(services =>
         {
             services.AddScoped(_ => Repository);
