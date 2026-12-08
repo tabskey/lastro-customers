@@ -1,6 +1,7 @@
 using Customers.Api.Infrastructure.RateLimiting;
 
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Customers.Api.Features.RegisterCustomer;
 
@@ -15,6 +16,7 @@ public static class RegisterCustomerEndpoint
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .WithMetadata(new RequestSizeLimitAttribute(16 * 1024))
             .RequireRateLimiting(RateLimitPolicies.Register);
         return app;
     }

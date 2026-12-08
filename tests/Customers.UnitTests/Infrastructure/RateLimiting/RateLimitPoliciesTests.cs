@@ -106,6 +106,110 @@ public class RateLimitPoliciesTests
         Assert.IsType<SlidingWindowRateLimiter>(limiter);
     }
 
+    [Fact]
+    public void LoginRateLimitOptions_New_HasDefaults()
+    {
+        // Arrange
+        // Act
+        var options = new LoginRateLimitOptions();
+
+        // Assert
+        Assert.Equal(5, options.PermitLimit);
+        Assert.Equal(60, options.WindowSeconds);
+        Assert.Equal(6, options.SegmentsPerWindow);
+    }
+
+    [Fact]
+    public void LoginPolicyName_IsLogin()
+    {
+        // Arrange
+        // Act
+        // Assert
+        Assert.Equal("login", RateLimitPolicies.Login);
+    }
+
+    [Fact]
+    public void LoginPartition_OverPermitLimit_RejectsSixth()
+    {
+        // Arrange
+        var partition = RateLimitPolicies.LoginPartition(ContextWithIp("10.0.0.1"), new LoginRateLimitOptions());
+        using var limiter = partition.Factory(partition.PartitionKey);
+
+        // Act
+        var leases = Enumerable.Range(0, 6).Select(_ => limiter.AttemptAcquire()).ToList();
+
+        // Assert
+        Assert.IsType<SlidingWindowRateLimiter>(limiter);
+        Assert.All(leases.Take(5), l => Assert.True(l.IsAcquired));
+        Assert.False(leases[5].IsAcquired);
+    }
+
+    [Fact]
+    public void LoginPartition_DifferentIps_DifferentKeys()
+    {
+        // Arrange
+        var options = new LoginRateLimitOptions();
+
+        // Act
+        var a = RateLimitPolicies.LoginPartition(ContextWithIp("10.0.0.1"), options).PartitionKey;
+        var b = RateLimitPolicies.LoginPartition(ContextWithIp("10.0.0.2"), options).PartitionKey;
+
+        // Assert
+        Assert.NotEqual(a, b);
+    }
+
+    [Fact]
+    public void RefreshRateLimitOptions_New_HasDefaults()
+    {
+        // Arrange
+        // Act
+        var options = new RefreshRateLimitOptions();
+
+        // Assert
+        Assert.Equal(10, options.PermitLimit);
+        Assert.Equal(60, options.WindowSeconds);
+        Assert.Equal(6, options.SegmentsPerWindow);
+    }
+
+    [Fact]
+    public void RefreshPolicyName_IsRefresh()
+    {
+        // Arrange
+        // Act
+        // Assert
+        Assert.Equal("refresh", RateLimitPolicies.Refresh);
+    }
+
+    [Fact]
+    public void RefreshPartition_OverPermitLimit_RejectsEleventh()
+    {
+        // Arrange
+        var partition = RateLimitPolicies.RefreshPartition(ContextWithIp("10.0.0.1"), new RefreshRateLimitOptions());
+        using var limiter = partition.Factory(partition.PartitionKey);
+
+        // Act
+        var leases = Enumerable.Range(0, 11).Select(_ => limiter.AttemptAcquire()).ToList();
+
+        // Assert
+        Assert.IsType<SlidingWindowRateLimiter>(limiter);
+        Assert.All(leases.Take(10), l => Assert.True(l.IsAcquired));
+        Assert.False(leases[10].IsAcquired);
+    }
+
+    [Fact]
+    public void RefreshPartition_DifferentIps_DifferentKeys()
+    {
+        // Arrange
+        var options = new RefreshRateLimitOptions();
+
+        // Act
+        var a = RateLimitPolicies.RefreshPartition(ContextWithIp("10.0.0.1"), options).PartitionKey;
+        var b = RateLimitPolicies.RefreshPartition(ContextWithIp("10.0.0.2"), options).PartitionKey;
+
+        // Assert
+        Assert.NotEqual(a, b);
+    }
+
     private static async Task<(DefaultHttpContext Http, int Status)> RunOnRejected(RateLimitLease lease, int fallback)
     {
         var http = new DefaultHttpContext

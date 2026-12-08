@@ -30,7 +30,7 @@ public class DemoSeedHostedServiceTests
             _seederResolutions++;
             var handler = new RegisterCustomerHandler(_repository, new PasswordHasher<Customer>(),
                 new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero)),
-                Substitute.For<IPublishEndpoint>());
+                Substitute.For<IPublishEndpoint>(), Substitute.For<IBreachedPasswordChecker>());
             return new DemoCustomersSeeder(handler, NullLogger<DemoCustomersSeeder>.Instance);
         });
         var config = new ConfigurationBuilder()

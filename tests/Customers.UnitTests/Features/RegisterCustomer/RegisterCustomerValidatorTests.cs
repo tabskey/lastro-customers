@@ -5,7 +5,7 @@ namespace Customers.UnitTests.Features.RegisterCustomer;
 public class RegisterCustomerValidatorTests
 {
     private static RegisterCustomerRequest ValidRequest() => new(
-        "Maria Silva", "52998224725", "ana@example.com", new DateOnly(1990, 1, 1), 1000m, "the-password");
+        "Maria Silva", "52998224725", "ana@example.com", new DateOnly(1990, 1, 1), 1000m, "the-password-is-long-enough");
 
     [Fact]
     public void Validate_ValidRequest_ReturnsNoErrors()

@@ -20,6 +20,7 @@ public class RegisterCustomerPublishTests
     private readonly ICustomerRepository _repository = Substitute.For<ICustomerRepository>();
     private readonly IPasswordHasher<Customer> _hasher = Substitute.For<IPasswordHasher<Customer>>();
     private readonly IPublishEndpoint _publisher = Substitute.For<IPublishEndpoint>();
+    private readonly IBreachedPasswordChecker _checker = Substitute.For<IBreachedPasswordChecker>();
     private readonly FakeTimeProvider _time =
         new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
 
@@ -31,7 +32,7 @@ public class RegisterCustomerPublishTests
     }
 
     private static RegisterCustomerRequest ValidRequest() => new(
-        "Maria Silva", "529.982.247-25", "maria@example.com", new DateOnly(1990, 1, 1), 1234.56m, "the-password");
+        "Maria Silva", "529.982.247-25", "maria@example.com", new DateOnly(1990, 1, 1), 1234.56m, "the-password-is-long-enough");
 
     [Fact]
     public async Task HandleAsync_ValidRequest_PublishesClienteCadastradoThroughHarness()
@@ -44,7 +45,7 @@ public class RegisterCustomerPublishTests
         {
             using var scope = provider.CreateScope();
             var sut = new RegisterCustomerHandler(_repository, _hasher, _time,
-                scope.ServiceProvider.GetRequiredService<IPublishEndpoint>());
+                scope.ServiceProvider.GetRequiredService<IPublishEndpoint>(), _checker);
 
             // Act
             var result = await sut.HandleAsync(ValidRequest(), CancellationToken.None);
@@ -70,7 +71,7 @@ public class RegisterCustomerPublishTests
     public async Task HandleAsync_InvalidRequest_DoesNotPublish()
     {
         // Arrange
-        var sut = new RegisterCustomerHandler(_repository, _hasher, _time, _publisher);
+        var sut = new RegisterCustomerHandler(_repository, _hasher, _time, _publisher, _checker);
         var request = new RegisterCustomerRequest(null, "123", "abc", null, null, null);
 
         // Act
@@ -84,7 +85,7 @@ public class RegisterCustomerPublishTests
     public async Task HandleAsync_Underage_DoesNotPublish()
     {
         // Arrange
-        var sut = new RegisterCustomerHandler(_repository, _hasher, _time, _publisher);
+        var sut = new RegisterCustomerHandler(_repository, _hasher, _time, _publisher, _checker);
         var request = ValidRequest() with { BirthDate = new DateOnly(2008, 6, 16) };
 
         // Act
@@ -99,7 +100,7 @@ public class RegisterCustomerPublishTests
     {
         // Arrange
         _repository.ExistsAsync(Arg.Any<Cpf>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        var sut = new RegisterCustomerHandler(_repository, _hasher, _time, _publisher);
+        var sut = new RegisterCustomerHandler(_repository, _hasher, _time, _publisher, _checker);
 
         // Act
         var result = await sut.HandleAsync(ValidRequest(), CancellationToken.None);
@@ -118,7 +119,7 @@ public class RegisterCustomerPublishTests
             .Do(_ => calls.Add("publish"));
         _repository.AddAsync(Arg.Any<Customer>(), Arg.Any<CancellationToken>())
             .Returns(_ => { calls.Add("add"); return true; });
-        var sut = new RegisterCustomerHandler(_repository, _hasher, _time, _publisher);
+        var sut = new RegisterCustomerHandler(_repository, _hasher, _time, _publisher, _checker);
 
         // Act
         await sut.HandleAsync(ValidRequest(), CancellationToken.None);

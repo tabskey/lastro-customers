@@ -1,3 +1,5 @@
+using Customers.Api.Infrastructure.Security;
+
 namespace Customers.Api.Features.GetCustomerById;
 
 public static class GetCustomerByIdEndpoint
@@ -8,7 +10,9 @@ public static class GetCustomerByIdEndpoint
                 (Guid id, GetCustomerByIdHandler handler, CancellationToken ct) => handler.HandleAsync(id, ct))
             .WithName("GetCustomerById")
             .Produces<CustomerResponse>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status404NotFound);
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .RequireOwner("id");
         return app;
     }
 }

@@ -8,6 +8,30 @@ namespace Customers.Api.Infrastructure.RateLimiting;
 public static class RateLimitPolicies
 {
     public const string Register = "register";
+    public const string Login = "login";
+    public const string Refresh = "refresh";
+
+    public static RateLimitPartition<string> LoginPartition(HttpContext context, LoginRateLimitOptions options) =>
+        RateLimitPartition.GetSlidingWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = options.PermitLimit,
+                Window = TimeSpan.FromSeconds(options.WindowSeconds),
+                SegmentsPerWindow = options.SegmentsPerWindow,
+                QueueLimit = 0,
+            });
+
+    public static RateLimitPartition<string> RefreshPartition(HttpContext context, RefreshRateLimitOptions options) =>
+        RateLimitPartition.GetSlidingWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = options.PermitLimit,
+                Window = TimeSpan.FromSeconds(options.WindowSeconds),
+                SegmentsPerWindow = options.SegmentsPerWindow,
+                QueueLimit = 0,
+            });
 
     public static RateLimitPartition<string> RegisterPartition(HttpContext context, RegisterRateLimitOptions options) =>
         RateLimitPartition.GetSlidingWindowLimiter(

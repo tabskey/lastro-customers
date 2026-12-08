@@ -38,7 +38,8 @@ public class DemoCustomersSeederTests
     }
 
     private DemoCustomersSeeder Sut() =>
-        new(new RegisterCustomerHandler(_repository, new PasswordHasher<Customer>(), _time, _publisher), _logger);
+        new(new RegisterCustomerHandler(_repository, new PasswordHasher<Customer>(), _time, _publisher,
+            Substitute.For<IBreachedPasswordChecker>()), _logger);
 
     [Fact]
     public async Task SeedAsync_EmptyDatabase_RegistersThreeBureauCustomersAndPublishesEvents()
@@ -142,7 +143,8 @@ public class DemoCustomersSeederTests
         // Arrange: clock before the demo birth dates makes every demo customer underage
         var early = new FakeTimeProvider(new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero));
         var sut = new DemoCustomersSeeder(
-            new RegisterCustomerHandler(_repository, new PasswordHasher<Customer>(), early, _publisher), _logger);
+            new RegisterCustomerHandler(_repository, new PasswordHasher<Customer>(), early, _publisher,
+                Substitute.For<IBreachedPasswordChecker>()), _logger);
 
         // Act
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.SeedAsync(CancellationToken.None));

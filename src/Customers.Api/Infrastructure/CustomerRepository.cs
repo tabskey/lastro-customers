@@ -13,6 +13,9 @@ public class CustomerRepository(CustomersDbContext db) : ICustomerRepository
     public Task<Customer?> GetByIdAsync(Guid id, CancellationToken ct) =>
         db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct);
 
+    public Task<Customer?> GetByEmailAsync(string email, CancellationToken ct) =>
+        db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Email == email, ct);
+
     public Task<bool> ExistsAsync(Cpf cpf, string email, CancellationToken ct) =>
         db.Customers.AnyAsync(c => c.Cpf == cpf || c.Email == email, ct);
 
