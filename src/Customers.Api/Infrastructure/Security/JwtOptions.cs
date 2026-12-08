@@ -9,4 +9,6 @@ public class JwtOptions
     public string Audience { get; set; } = "lastro";
 
     public int LifetimeMinutes { get; set; } = 15;
+
+    public int RefreshTokenLifetimeHours { get; set; } = 24;
 }

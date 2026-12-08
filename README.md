@@ -44,6 +44,18 @@ curl -i http://localhost:5000/api/v1/clientes/<id>
 - `404`: cliente não encontrado (ou id que não é GUID).
 - Por enquanto o endpoint é público; a autenticação JWT e a checagem de dono chegam no T-207.
 
+`POST /api/v1/auth/login` autentica por e-mail e senha.
+
+```bash
+curl -i -X POST http://localhost:5000/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"maria@example.com","password":"s3nha-forte-e-longa"}'
+```
+
+- `200`: `{ "accessToken": "...", "tokenType": "Bearer", "expiresIn": 900 }` (JWT RS256, 15 min) e o refresh token no cookie `lastro_refresh` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, validade de 24 h). Só o SHA-256 do refresh token é gravado no banco.
+- `401`: `ProblemDetails` com o título "Credenciais inválidas.", idêntico para e-mail desconhecido, senha errada ou campos ausentes (o e-mail desconhecido também gasta o tempo de uma verificação de hash). A senha não é aparada (trim); o e-mail é aparado e vira minúsculo.
+- `429`: limite por IP excedido (janela deslizante, padrão 5 por 60 s), com `Retry-After`.
+- Os logs registram só o id do cliente no sucesso e "Login failed" na falha, sem e-mail nem senha.
+
 ## Variáveis de ambiente
 
 Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
@@ -51,8 +63,10 @@ Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
 - `ConnectionStrings__Customers`: connection string do SQL Server. Em produção ou em qualquer ambiente que não seja dev, use essa variável de ambiente, porque a string do `appsettings.Development.json` serve só para desenvolvimento local.
 - `RabbitMq__Host`, `RabbitMq__Username`, `RabbitMq__Password`: conexão com o RabbitMQ. Os valores do `appsettings.Development.json` servem só para desenvolvimento local; em produção use variáveis de ambiente.
 - `RateLimiting__Register__PermitLimit`, `RateLimiting__Register__WindowSeconds`, `RateLimiting__Register__SegmentsPerWindow`: limite do cadastro por IP (padrões 10, 60 e 6).
+- `RateLimiting__Login__PermitLimit`, `RateLimiting__Login__WindowSeconds`, `RateLimiting__Login__SegmentsPerWindow`: limite do login por IP (padrões 5, 60 e 6).
 - `ForwardedHeaders__KnownNetworks__0` (`__1`, ...): CIDRs dos proxies confiáveis, por exemplo `172.18.0.0/16`. Vazio por padrão. Sem proxy configurado, o `X-Forwarded-For` é ignorado de propósito, para impedir falsificação de IP e burla do rate limit, e vale o IP da conexão direta. O compose/nginx (T-602) precisa configurar essa rede. Em teste local, o localhost pode chegar como `::1`; nesse caso use `::1/128`. O endereço base do CIDR deve ter os bits de host zerados (`10.0.0.0/8`, não `10.0.0.5/8`); um CIDR inválido impede a inicialização.
 
+- `Jwt__RefreshTokenLifetimeHours`: validade do refresh token e do cookie, em horas (padrão 24).
 - `Jwt__PrivateKeyPath`: caminho do PEM da chave privada RSA que assina os JWT (RS256). Caminho relativo vale a partir de `src/Customers.Api`. Em dev, o `appsettings.Development.json` usa `../../../lastro/secrets/jwt-private.pem`, o que pressupõe o repo `lastro` clonado ao lado de `lastro-customers`; caso contrário, defina `Jwt__PrivateKeyPath`. O serviço não sobe sem a chave.
 
 ## Chaves JWT

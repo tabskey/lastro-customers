@@ -1,4 +1,5 @@
 using Customers.Api.Domain;
+using Customers.Api.Features.Auth.Login;
 using Customers.Api.Features.GetCustomerById;
 using Customers.Api.Features.RegisterCustomer;
 using Customers.Api.Infrastructure;
@@ -98,15 +99,23 @@ builder.Services.AddSingleton(sp =>
 });
 builder.Services.AddSingleton<JwtTokenIssuer>();
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
+builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+builder.Services.AddSingleton<IRefreshTokenGenerator, CryptoRefreshTokenGenerator>();
+builder.Services.AddSingleton<DummyPasswordHash>();
+builder.Services.AddScoped<LoginHandler>();
 builder.Services.AddScoped<RegisterCustomerHandler>();
 builder.Services.AddScoped<GetCustomerByIdHandler>();
 
 var registerLimit = builder.Configuration.GetSection("RateLimiting:Register").Get<RegisterRateLimitOptions>()
     ?? new RegisterRateLimitOptions();
+var loginLimit = builder.Configuration.GetSection("RateLimiting:Login").Get<LoginRateLimitOptions>()
+    ?? new LoginRateLimitOptions();
 builder.Services.AddRateLimiter(o =>
 {
-    o.OnRejected = RateLimitPolicies.OnRejected(registerLimit.WindowSeconds);
+    // One shared handler: the fallback Retry-After must cover the longest window of any policy.
+    o.OnRejected = RateLimitPolicies.OnRejected(Math.Max(registerLimit.WindowSeconds, loginLimit.WindowSeconds));
     o.AddPolicy(RateLimitPolicies.Register, ctx => RateLimitPolicies.RegisterPartition(ctx, registerLimit));
+    o.AddPolicy(RateLimitPolicies.Login, ctx => RateLimitPolicies.LoginPartition(ctx, loginLimit));
 });
 
 // Trust X-Forwarded-For only from configured proxies; the defaults trust loopback and would allow IP spoofing.
@@ -128,6 +137,7 @@ app.UseRateLimiter();
 
 app.MapHealthChecks("/health");
 app.MapRegisterCustomer();
+app.MapLogin();
 app.MapGetCustomerById();
 
 app.Run();
