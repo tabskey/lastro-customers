@@ -40,4 +40,21 @@ public class RefreshCookieTests
         Assert.Contains("samesite=strict", header);
         Assert.Contains("path=/api/v1/auth", header);
     }
+
+    [Fact]
+    public void Delete_Response_ExpiresCookieInThePastOnSamePath()
+    {
+        // Arrange
+        var http = new DefaultHttpContext();
+
+        // Act
+        RefreshCookie.Delete(http.Response);
+
+        // Assert
+        var header = http.Response.Headers.SetCookie.ToString().ToLowerInvariant();
+        Assert.Contains("lastro_refresh=;", header);
+        Assert.Contains("path=/api/v1/auth", header);
+        var expires = Assert.Single(header.Split(';'), p => p.Trim().StartsWith("expires="));
+        Assert.True(DateTimeOffset.Parse(expires.Trim()["expires=".Length..]) < DateTimeOffset.UtcNow);
+    }
 }

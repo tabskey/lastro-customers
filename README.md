@@ -56,6 +56,19 @@ curl -i -X POST http://localhost:5000/api/v1/auth/login -H 'Content-Type: applic
 - `429`: limite por IP excedido (janela deslizante, padrão 5 por 60 s), com `Retry-After`.
 - Os logs registram só o id do cliente no sucesso e "Login failed" na falha, sem e-mail nem senha.
 
+`POST /api/v1/auth/refresh` troca o refresh token do cookie `lastro_refresh` por um novo par (sem corpo).
+
+```bash
+curl -i -X POST http://localhost:5000/api/v1/auth/refresh -b cookies.txt -c cookies.txt
+```
+
+- `200`: mesmo corpo do login e um novo cookie. Há rotação: cada refresh token vale uma vez só e o novo fica na mesma família.
+- `401`: `ProblemDetails` "Sessão expirada. Faça login novamente." e o cookie é apagado. Vale para cookie ausente, desconhecido, expirado ou cliente inexistente. Reapresentar um token já usado (ou perder a corrida da revogação atômica) é tratado como reuso: toda a família é revogada e um Warning registra só o id do cliente e da família.
+- `429`: limite por IP excedido (janela deslizante, padrão 10 por 60 s), com `Retry-After`.
+- A rotação (revogar o token antigo e gravar o novo) é uma transação só. Cookie ausente ou vazio dá `401` sem log; token desconhecido, expirado ou de cliente inexistente registra um Warning "Refresh failed".
+- Contrato do cliente: refreshes concorrentes com o mesmo cookie contam como reuso e revogam a sessão inteira. Por isso o cliente DEVE serializar o `/auth/refresh` (single-flight): uma promise em andamento por aba e `navigator.locks` entre abas.
+- Próximo passo: um tempo de vida absoluto da família (hoje cada rotação renova 24 h, então a sessão pode durar indefinidamente).
+
 ## Variáveis de ambiente
 
 Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
@@ -64,6 +77,7 @@ Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
 - `RabbitMq__Host`, `RabbitMq__Username`, `RabbitMq__Password`: conexão com o RabbitMQ. Os valores do `appsettings.Development.json` servem só para desenvolvimento local; em produção use variáveis de ambiente.
 - `RateLimiting__Register__PermitLimit`, `RateLimiting__Register__WindowSeconds`, `RateLimiting__Register__SegmentsPerWindow`: limite do cadastro por IP (padrões 10, 60 e 6).
 - `RateLimiting__Login__PermitLimit`, `RateLimiting__Login__WindowSeconds`, `RateLimiting__Login__SegmentsPerWindow`: limite do login por IP (padrões 5, 60 e 6).
+- `RateLimiting__Refresh__PermitLimit`, `RateLimiting__Refresh__WindowSeconds`, `RateLimiting__Refresh__SegmentsPerWindow`: limite do refresh por IP (padrões 10, 60 e 6).
 - `ForwardedHeaders__KnownNetworks__0` (`__1`, ...): CIDRs dos proxies confiáveis, por exemplo `172.18.0.0/16`. Vazio por padrão. Sem proxy configurado, o `X-Forwarded-For` é ignorado de propósito, para impedir falsificação de IP e burla do rate limit, e vale o IP da conexão direta. O compose/nginx (T-602) precisa configurar essa rede. Em teste local, o localhost pode chegar como `::1`; nesse caso use `::1/128`. O endereço base do CIDR deve ter os bits de host zerados (`10.0.0.0/8`, não `10.0.0.5/8`); um CIDR inválido impede a inicialização.
 
 - `Jwt__RefreshTokenLifetimeHours`: validade do refresh token e do cookie, em horas (padrão 24).

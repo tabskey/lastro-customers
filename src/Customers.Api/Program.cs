@@ -1,5 +1,6 @@
 using Customers.Api.Domain;
 using Customers.Api.Features.Auth.Login;
+using Customers.Api.Features.Auth.Refresh;
 using Customers.Api.Features.GetCustomerById;
 using Customers.Api.Features.RegisterCustomer;
 using Customers.Api.Infrastructure;
@@ -103,6 +104,7 @@ builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 builder.Services.AddSingleton<IRefreshTokenGenerator, CryptoRefreshTokenGenerator>();
 builder.Services.AddSingleton<DummyPasswordHash>();
 builder.Services.AddScoped<LoginHandler>();
+builder.Services.AddScoped<RefreshHandler>();
 builder.Services.AddScoped<RegisterCustomerHandler>();
 builder.Services.AddScoped<GetCustomerByIdHandler>();
 
@@ -110,12 +112,15 @@ var registerLimit = builder.Configuration.GetSection("RateLimiting:Register").Ge
     ?? new RegisterRateLimitOptions();
 var loginLimit = builder.Configuration.GetSection("RateLimiting:Login").Get<LoginRateLimitOptions>()
     ?? new LoginRateLimitOptions();
+var refreshLimit = builder.Configuration.GetSection("RateLimiting:Refresh").Get<RefreshRateLimitOptions>()
+    ?? new RefreshRateLimitOptions();
 builder.Services.AddRateLimiter(o =>
 {
     // One shared handler: the fallback Retry-After must cover the longest window of any policy.
-    o.OnRejected = RateLimitPolicies.OnRejected(Math.Max(registerLimit.WindowSeconds, loginLimit.WindowSeconds));
+    o.OnRejected = RateLimitPolicies.OnRejected(Math.Max(registerLimit.WindowSeconds, Math.Max(loginLimit.WindowSeconds, refreshLimit.WindowSeconds)));
     o.AddPolicy(RateLimitPolicies.Register, ctx => RateLimitPolicies.RegisterPartition(ctx, registerLimit));
     o.AddPolicy(RateLimitPolicies.Login, ctx => RateLimitPolicies.LoginPartition(ctx, loginLimit));
+    o.AddPolicy(RateLimitPolicies.Refresh, ctx => RateLimitPolicies.RefreshPartition(ctx, refreshLimit));
 });
 
 // Trust X-Forwarded-For only from configured proxies; the defaults trust loopback and would allow IP spoofing.
@@ -138,6 +143,7 @@ app.UseRateLimiter();
 app.MapHealthChecks("/health");
 app.MapRegisterCustomer();
 app.MapLogin();
+app.MapRefresh();
 app.MapGetCustomerById();
 
 app.Run();

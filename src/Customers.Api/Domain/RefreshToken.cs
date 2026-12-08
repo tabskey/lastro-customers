@@ -12,6 +12,8 @@ public sealed class RefreshToken
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset? RevokedAt { get; private set; }
 
+    public bool IsExpired(DateTimeOffset now) => now >= ExpiresAt;
+
     public static RefreshToken Issue(Guid customerId, Guid familyId, string tokenHash, TimeProvider time,
         TimeSpan lifetime)
     {

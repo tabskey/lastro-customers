@@ -15,4 +15,7 @@ public static class RefreshCookie
 
     public static void Append(HttpResponse response, string token, DateTimeOffset expires) =>
         response.Cookies.Append(Name, token, Options(expires));
+
+    public static void Delete(HttpResponse response) =>
+        response.Cookies.Delete(Name, Options(DateTimeOffset.UnixEpoch));
 }

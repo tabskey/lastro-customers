@@ -57,4 +57,21 @@ public class RefreshTokenTests
         // Assert
         Assert.NotEqual(a, b);
     }
+
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    public void IsExpired_RelativeToExpiresAt_ReturnsExpected(int secondsPastExpiry, bool expected)
+    {
+        // Arrange
+        var token = RefreshToken.Issue(Guid.NewGuid(), Guid.NewGuid(), "hash", new FakeTimeProvider(Now),
+            TimeSpan.FromHours(24));
+
+        // Act
+        var expired = token.IsExpired(token.ExpiresAt.AddSeconds(secondsPastExpiry));
+
+        // Assert
+        Assert.Equal(expected, expired);
+    }
 }
