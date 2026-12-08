@@ -11,12 +11,14 @@ using Customers.Api.Infrastructure.Security;
 
 using MassTransit;
 
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 
 using RabbitMQ.Client;
 
@@ -100,6 +102,16 @@ builder.Services.AddSingleton(sp =>
     return RsaKeyLoader.LoadPrivate(full);
 });
 builder.Services.AddSingleton<JwtTokenIssuer>();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+// Verifies with the public part of the signing key this service already loads; no extra config.
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<RsaSecurityKey, IOptions<JwtOptions>>((o, key, jwt) =>
+    {
+        o.MapInboundClaims = false;
+        o.IncludeErrorDetails = false; // don't tell callers which check failed
+        o.TokenValidationParameters = JwtValidation.Parameters(jwt.Value, key);
+    });
+builder.Services.AddAuthorization();
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 builder.Services.AddSingleton<IRefreshTokenGenerator, CryptoRefreshTokenGenerator>();
@@ -141,6 +153,8 @@ _ = app.Services.GetRequiredService<JwtTokenIssuer>();
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 app.MapRegisterCustomer();

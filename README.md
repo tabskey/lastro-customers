@@ -102,6 +102,20 @@ Nenhuma chave é versionada: `secrets/` está no `.gitignore` do repo `lastro`. 
 ../lastro/scripts/dev-keys.sh
 ```
 
+## Validação de JWT (T-206)
+
+Parâmetros fixos em `JwtValidation.Parameters`: algoritmo RS256, `typ` JWT, issuer `lastro-customers`, audience `lastro`, tolerância de relógio de 30 s. Os claims não são remapeados, então `sub` continua `sub`.
+
+`RequireOwner("<param>")` protege uma rota: 401 sem token ou com token inválido; 404 quando o id da rota não é o `sub` do token (o chamador não distingue "não é seu" de "não existe"). Ainda não é aplicado a nenhuma rota (T-207).
+
+### Como reaproveitar em proposals e cards
+
+1. Copie `JwtValidation.cs` e `OwnerFilter.cs` e a configuração de autenticação do `Program.cs`.
+2. Use uma classe de opções mínima, só com `Issuer` e `Audience` (sem `PrivateKeyPath`).
+3. Registre um `RsaSecurityKey` singleton **somente público**, carregado de `Jwt__PublicKeyPath` (`RSA.ImportFromPem` do PEM público; nunca a chave privada). Mantenha a checagem de ≥ 2048 bits e defina `KeyId` com o thumbprint JWK, como o `RsaKeyLoader`.
+4. Na configuração copiada do `JwtBearer`, mantenha `IncludeErrorDetails = false` e `MapInboundClaims = false`. Mantenha o mesmo Issuer e Audience.
+5. Adicione `.RequireOwner("clienteId")` no GET.
+
 ## O que acontece em caso de falha
 
 - **RabbitMQ fora do ar:** o cadastro é confirmado normalmente, o evento `ClienteCadastrado` fica na tabela de outbox e o serviço de entrega o envia quando o broker voltar.
