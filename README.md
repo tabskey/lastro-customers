@@ -51,6 +51,10 @@ Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
 - `RateLimiting__Register__PermitLimit`, `RateLimiting__Register__WindowSeconds`, `RateLimiting__Register__SegmentsPerWindow`: limite do cadastro por IP (padrões 10, 60 e 6).
 - `ForwardedHeaders__KnownNetworks__0` (`__1`, ...): CIDRs dos proxies confiáveis, por exemplo `172.18.0.0/16`. Vazio por padrão. Sem proxy configurado, o `X-Forwarded-For` é ignorado de propósito, para impedir falsificação de IP e burla do rate limit, e vale o IP da conexão direta. O compose/nginx (T-602) precisa configurar essa rede. Em teste local, o localhost pode chegar como `::1`; nesse caso use `::1/128`. O endereço base do CIDR deve ter os bits de host zerados (`10.0.0.0/8`, não `10.0.0.5/8`); um CIDR inválido impede a inicialização.
 
+## Seed de demonstração
+
+Com `Seed__Enabled=true` (padrão `false`), a API cria na subida três clientes de demonstração (`negado`, `basico`, `premium`) pelo mesmo fluxo do cadastro, então `ClienteCadastrado` é publicado e o proposals e o cards reagem normalmente. É idempotente: quem já existe é ignorado. Uma falha no seed é logada (só o tipo da exceção) e não derruba a API. Os logins estão no README do repo `lastro`.
+
 ## O que acontece em caso de falha
 
 - **RabbitMQ fora do ar:** o cadastro é confirmado normalmente, o evento `ClienteCadastrado` fica na tabela de outbox e o serviço de entrega o envia quando o broker voltar.
