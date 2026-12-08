@@ -1,9 +1,11 @@
 using Customers.Api.Domain;
 using Customers.Api.Features.GetCustomerById;
 using Customers.Api.Features.RegisterCustomer;
+using Customers.Api.Features.SeedDemoCustomers;
 using Customers.Api.Infrastructure;
 using Customers.Api.Infrastructure.Logging;
 using Customers.Api.Infrastructure.RateLimiting;
+using Customers.Api.Infrastructure.Seed;
 
 using MassTransit;
 
@@ -87,6 +89,8 @@ builder.Services.AddSingleton<IPasswordHasher<Customer>, PasswordHasher<Customer
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<RegisterCustomerHandler>();
 builder.Services.AddScoped<GetCustomerByIdHandler>();
+builder.Services.AddScoped<DemoCustomersSeeder>();
+builder.Services.AddHostedService<DemoSeedHostedService>();
 
 var registerLimit = builder.Configuration.GetSection("RateLimiting:Register").Get<RegisterRateLimitOptions>()
     ?? new RegisterRateLimitOptions();
